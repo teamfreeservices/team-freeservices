@@ -13,5 +13,7 @@ export const hub = {
   emptyTitle: 'Nothing here matches your search',
   emptyBody: 'Try another word or check a different tab.',
   favoritesLabel: 'Favorites',
+  favoritesEmptyTitle: 'No favorites yet',
+  favoritesEmptyBody: 'Right-click any tool and choose Add to favorites. It shows up here.',
   allLabel: 'All tools',
 }
