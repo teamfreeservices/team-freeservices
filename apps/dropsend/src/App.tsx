@@ -88,7 +88,7 @@ export default function App() {
     }
     setSending(true)
     try {
-      const res = await fetch('/api/send', {
+      const res = await fetch('https://fs-dropsend-api.teamfreeservices.workers.dev/api/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
@@ -128,7 +128,7 @@ export default function App() {
     try {
       const form = new FormData()
       form.append('file', file, file.name)
-      const res = await fetch('/api/file', { method: 'POST', body: form })
+      const res = await fetch('https://fs-dropsend-api.teamfreeservices.workers.dev/api/file', { method: 'POST', body: form })
       const data = (await res.json()) as { code?: string; name?: string; size?: number; expiresIn?: number; error?: string }
       if (!res.ok || !data.code) throw new Error(data.error || 'Upload failed. Try again.')
       setFileSent({ code: data.code, name: data.name ?? file.name, size: data.size ?? file.size, expiresIn: data.expiresIn ?? 86400 })
@@ -160,7 +160,7 @@ export default function App() {
     }
     setOpening(true)
     try {
-      const res = await fetch(`/api/get/${code}`)
+      const res = await fetch(`https://fs-dropsend-api.teamfreeservices.workers.dev/api/get/${code}`)
       const data = (await res.json()) as
         | { type: 'text'; text: string }
         | { type: 'file'; name: string; mime: string; size: number }
@@ -332,7 +332,7 @@ export default function App() {
                       {formatSize(received.size)} · {received.mime}
                     </div>
                   </div>
-                  <a href={`/api/file/${received.code}`} download className={cx(primary, 'shrink-0')}>
+                  <a href={`https://fs-dropsend-api.teamfreeservices.workers.dev/api/file/${received.code}`} download className={cx(primary, 'shrink-0')}>
                     Download
                   </a>
                 </div>
