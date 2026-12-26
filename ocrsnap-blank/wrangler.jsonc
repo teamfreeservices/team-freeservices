@@ -1,8 +1,0 @@
-{
-  "name": "ocrsnap",
-  "compatibility_date": "2026-12-25",
-  "assets": {
-    "directory": ".",
-    "not_found_handling": "single-page-application"
-  }
-}
