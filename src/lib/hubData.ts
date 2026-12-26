@@ -36,10 +36,11 @@ export type HubData = {
   customized: boolean
 }
 
-export const SYSTEM_TABS = ['MAIN', 'ALL'] as const
+export const FAVORITES_TAB = 'FAVORITES'
+export const SYSTEM_TABS = ['MAIN', 'ALL', FAVORITES_TAB] as const
 export const FIXED_TAB = 'OTHER'
 export const SERVICES_TAB = 'OUR SERVICES'
-export const PROTECTED_TABS: readonly string[] = ['MAIN', 'ALL', 'OUR SERVICES', 'OTHER']
+export const PROTECTED_TABS: readonly string[] = ['MAIN', 'ALL', FAVORITES_TAB, 'OUR SERVICES', 'OTHER']
 export const DEFAULT_CATEGORIES: string[] = [SERVICES_TAB, 'DEV', 'AI', 'MATH', 'WORK', 'OTHER']
 
 type PresetTool = Omit<Tool, 'iconMode' | 'favicon'>
@@ -306,7 +307,7 @@ function normalizeVisits(input: unknown): Record<string, number> {
 
 // Pinned tabs: only names that still exist, without duplicates.
 function normalizePinnedTabs(input: unknown, categories: string[]): string[] {
-  const allowed = new Set<string>(['MAIN', 'ALL', ...categories])
+  const allowed = new Set<string>([...SYSTEM_TABS, ...categories])
   const out: string[] = []
   if (!Array.isArray(input)) return out
   for (const item of input) {
