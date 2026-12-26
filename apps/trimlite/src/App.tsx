@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { encodeGif } from './lib/gif'
+import { encodeAnimatedWebp } from './lib/webp'
 
 type Source = {
   name: string
@@ -24,7 +25,7 @@ type Result = {
   end: number
 }
 
-type GifResult = { url: string; size: number; duration: number }
+type AnimResult = { url: string; size: number; duration: number; ext: 'gif' | 'webp' }
 
 type Format = { mime: string; ext: 'mp4' | 'webm' }
 
@@ -191,7 +192,7 @@ export default function App() {
   const [result, setResult] = useState<Result | null>(null)
   const [gifBusy, setGifBusy] = useState(false)
   const [gifProgress, setGifProgress] = useState('')
-  const [gifResult, setGifResult] = useState<GifResult | null>(null)
+  const [gifResult, setGifResult] = useState<AnimResult | null>(null)
   const [dragging, setDragging] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -529,7 +530,7 @@ export default function App() {
     cancelRef.current?.()
   }
 
-  const exportGif = async () => {
+  const exportAnimation = async (kind: 'gif' | 'webp') => {
     if (!source || !result || gifBusy) return
     setGifBusy(true)
     setGifProgress('Preparing…')
@@ -539,9 +540,9 @@ export default function App() {
       const span = Math.min(result.end - result.start, 6)
       const fps = 10
       const totalFrames = Math.max(1, Math.round(span * fps))
-      const scaleGif = Math.min(1, 480 / source.width)
-      const width = Math.max(2, Math.floor(source.width * scaleGif))
-      const height = Math.max(2, Math.floor(source.height * scaleGif))
+      const scaleAnim = Math.min(1, 480 / source.width)
+      const width = Math.max(2, Math.floor(source.width * scaleAnim))
+      const height = Math.max(2, Math.floor(source.height * scaleAnim))
 
       const video = makeHiddenVideo(source.url, true)
       try {
@@ -550,31 +551,44 @@ export default function App() {
         const canvas = document.createElement('canvas')
         canvas.width = width
         canvas.height = height
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        const ctx = canvas.getContext('2d', { willReadFrequently: kind === 'gif' })
         if (!ctx) throw new Error('Canvas is not available.')
 
         const frames: Uint8ClampedArray[] = []
+        const webpFrames: Uint8Array[] = []
         for (let i = 0; i < totalFrames; i += 1) {
           setGifProgress(`Capturing frame ${i + 1} of ${totalFrames}…`)
           const time = Math.min(s + i / fps, Math.max(0, (Number.isFinite(video.duration) ? video.duration : result.end) - 0.001))
           await seekTo(video, time)
           ctx.drawImage(video, 0, 0, width, height)
-          frames.push(ctx.getImageData(0, 0, width, height).data)
+          if (kind === 'gif') {
+            frames.push(ctx.getImageData(0, 0, width, height).data)
+          } else {
+            const frameBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8))
+            if (!frameBlob) throw new Error('This browser cannot make WebP frames.')
+            webpFrames.push(new Uint8Array(await frameBlob.arrayBuffer()))
+          }
         }
-        setGifProgress('Encoding GIF…')
+        setGifProgress(kind === 'gif' ? 'Encoding GIF…' : 'Encoding WebP…')
         await new Promise((resolve) => window.setTimeout(resolve, 30))
-        const bytes = encodeGif(frames, width, height, Math.round(100 / fps))
-        const blob = new Blob([bytes as BlobPart], { type: 'image/gif' })
+        let blob: Blob
+        if (kind === 'gif') {
+          const bytes = encodeGif(frames, width, height, Math.round(100 / fps))
+          blob = new Blob([bytes as BlobPart], { type: 'image/gif' })
+        } else {
+          const bytes = encodeAnimatedWebp(webpFrames, width, height, Math.round(1000 / fps))
+          blob = new Blob([bytes as BlobPart], { type: 'image/webp' })
+        }
         const url = URL.createObjectURL(blob)
         setGifResult((prev) => {
           if (prev) URL.revokeObjectURL(prev.url)
-          return { url, size: blob.size, duration: span }
+          return { url, size: blob.size, duration: span, ext: kind }
         })
       } finally {
         disposeVideo(video)
       }
     } catch (err) {
-      setError(`GIF export failed: ${err instanceof Error ? err.message : 'unknown error'}`)
+      setError(`${kind === 'gif' ? 'GIF' : 'WebP'} export failed: ${err instanceof Error ? err.message : 'unknown error'}`)
     } finally {
       setGifBusy(false)
       setGifProgress('')
@@ -939,9 +953,24 @@ export default function App() {
                       Download .{result.ext}
                     </a>
                     {source && (
-                      <button type="button" className={btnGhost} onClick={() => void exportGif()} disabled={gifBusy}>
-                        {gifBusy ? 'Making GIF…' : 'Export GIF (first 6s of cut)'}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() => void exportAnimation('gif')}
+                          disabled={gifBusy}
+                        >
+                          {gifBusy ? 'Making animation…' : 'Export GIF'}
+                        </button>
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() => void exportAnimation('webp')}
+                          disabled={gifBusy}
+                        >
+                          {gifBusy ? 'Making animation…' : 'Export WebP'}
+                        </button>
+                      </>
                     )}
                   </div>
                   <p className="text-[11px] text-faint">
@@ -957,16 +986,17 @@ export default function App() {
                     <div className="flex flex-col gap-3 rounded-xl border border-line bg-black/20 p-3 sm:flex-row sm:items-center">
                       <img
                         src={gifResult.url}
-                        alt="GIF preview of the trimmed clip"
+                        alt={`${gifResult.ext.toUpperCase()} preview of the trimmed clip`}
                         className="max-h-40 w-auto max-w-full self-start rounded-lg border border-line"
                       />
                       <div className="flex flex-col gap-2">
                         <p className="text-[12px] text-muted">
-                          GIF ready: {gifResult.duration.toFixed(1)}s, max 480px wide, 10 fps · {formatBytes(gifResult.size)}
+                          {gifResult.ext.toUpperCase()} ready: {gifResult.duration.toFixed(1)}s, max 480px wide, 10 fps ·{' '}
+                          {formatBytes(gifResult.size)}
                         </p>
                         <div>
-                          <a className={btnGhost} href={gifResult.url} download="trimlite-cut.gif">
-                            Download .gif
+                          <a className={btnGhost} href={gifResult.url} download={`trimlite-cut.${gifResult.ext}`}>
+                            Download .{gifResult.ext}
                           </a>
                         </div>
                       </div>
