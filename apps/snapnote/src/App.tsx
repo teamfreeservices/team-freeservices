@@ -131,18 +131,44 @@ export default function App() {
 
   const syncNow = useCallback(
     async (token: string) => {
+      const client = supabase
+      if (!client) return
       setStatus('syncing')
       try {
-        const payload = notesRef.current.filter((note) => note.deleted || note.body.trim().length > 0)
-        const res = await fetch('/api/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ notes: payload }),
-        })
-        if (!res.ok) throw new Error(`Sync failed: ${res.status}`)
-        const data = (await res.json()) as { notes: Note[] }
+        const { data: userData, error: userError } = await client.auth.getUser(token)
+        if (userError || !userData.user) throw new Error('No signed-in user.')
+        const userId = userData.user.id
+        type NoteRow = { id: string; title: string; body: string; updated_at: number; deleted: boolean }
+        const { data: rows, error: readError } = await client
+          .from('snapnote_notes')
+          .select('id, title, body, updated_at, deleted')
+          .eq('user_id', userId)
+        if (readError) throw readError
+        const remote: Note[] = ((rows ?? []) as NoteRow[]).map((row) => ({
+          id: row.id,
+          title: row.title,
+          body: row.body,
+          updatedAt: Number(row.updated_at),
+          deleted: row.deleted ? true : undefined,
+        }))
+        // Newest updatedAt wins on this device and in the cloud.
+        const merged = mergeNotes(notesRef.current, remote)
+        const payload = merged.filter((note) => note.deleted || note.body.trim().length > 0)
+        const upserts = payload.map((note) => ({
+          id: note.id,
+          user_id: userId,
+          title: note.title,
+          body: note.body,
+          updated_at: note.updatedAt,
+          deleted: Boolean(note.deleted),
+        }))
+        for (let i = 0; i < upserts.length; i += 100) {
+          const { error: writeError } = await client
+            .from('snapnote_notes')
+            .upsert(upserts.slice(i, i + 100), { onConflict: 'user_id,id' })
+          if (writeError) throw writeError
+        }
         if (tokenRef.current !== token) return
-        const merged = mergeNotes(notesRef.current, data.notes)
         commitNotes(merged)
         setStatus('synced')
       } catch {
