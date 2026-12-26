@@ -7,6 +7,7 @@ import {
   FORMATS,
   makeId,
   renderImage,
+  type BrushStroke,
   type ExportFormat,
   type Redaction,
   type RedactionMode,
@@ -19,9 +20,14 @@ const btn =
 const btnPrimary =
   'inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-accent px-3 text-[12px] font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-40'
 
+type Tool = 'box' | 'brush'
+
 type DragState =
   | { kind: 'draw'; startX: number; startY: number }
+  | { kind: 'stroke' }
   | { kind: 'resize'; id: string; startX: number; startY: number; box: Redaction }
+
+type Snapshot = { boxes: Redaction[]; strokes: BrushStroke[] }
 
 function previewScaleFor(image: HTMLImageElement | null): number {
   if (!image) return 1
@@ -32,10 +38,15 @@ export default function App() {
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [imageName, setImageName] = useState('')
   const [boxes, setBoxes] = useState<Redaction[]>([])
+  const [strokes, setStrokes] = useState<BrushStroke[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Redaction | null>(null)
+  const [draftStroke, setDraftStroke] = useState<BrushStroke | null>(null)
+  const [tool, setTool] = useState<Tool>('box')
   const [mode, setMode] = useState<RedactionMode>('mosaic')
   const [strength, setStrength] = useState(16)
+  const [brushSize, setBrushSize] = useState(36)
+  const [historyLen, setHistoryLen] = useState(0)
   const [format, setFormat] = useState<ExportFormat>('png')
   const [quality, setQuality] = useState(0.9)
   const [busy, setBusy] = useState(false)
@@ -47,6 +58,17 @@ export default function App() {
   const dragRef = useRef<DragState | null>(null)
   const objectUrlRef = useRef<string | null>(null)
   const statusTimer = useRef<number | null>(null)
+  const historyRef = useRef<Snapshot[]>([])
+  const boxesRef = useRef(boxes)
+  const strokesRef = useRef(strokes)
+  boxesRef.current = boxes
+  strokesRef.current = strokes
+
+  const pushHistory = useCallback(() => {
+    historyRef.current.push({ boxes: boxesRef.current, strokes: strokesRef.current })
+    if (historyRef.current.length > 60) historyRef.current.shift()
+    setHistoryLen(historyRef.current.length)
+  }, [])
 
   const showStatus = useCallback((message: string) => {
     setStatus(message)
@@ -68,8 +90,12 @@ export default function App() {
         setImage(img)
         setImageName(file.name)
         setBoxes([])
+        setStrokes([])
         setSelectedId(null)
         setDraft(null)
+        setDraftStroke(null)
+        historyRef.current = []
+        setHistoryLen(0)
         dragRef.current = null
         setStatus('')
       }
@@ -89,8 +115,12 @@ export default function App() {
     setImage(null)
     setImageName('')
     setBoxes([])
+    setStrokes([])
     setSelectedId(null)
     setDraft(null)
+    setDraftStroke(null)
+    historyRef.current = []
+    setHistoryLen(0)
     dragRef.current = null
     setStatus('')
   }, [])
@@ -123,6 +153,10 @@ export default function App() {
   }, [])
 
   const visibleBoxes = useMemo(() => (draft ? [...boxes, draft] : boxes), [boxes, draft])
+  const visibleStrokes = useMemo(
+    () => (draftStroke ? [...strokes, draftStroke] : strokes),
+    [strokes, draftStroke],
+  )
 
   // Live preview with the redactions applied.
   useEffect(() => {
@@ -134,7 +168,7 @@ export default function App() {
       return
     }
     const scale = previewScaleFor(image)
-    const rendered = renderImage(image, visibleBoxes, scale)
+    const rendered = renderImage(image, visibleBoxes, visibleStrokes, scale)
     canvas.width = rendered.width
     canvas.height = rendered.height
     const ctx = canvas.getContext('2d')
@@ -161,11 +195,27 @@ export default function App() {
       ctx.strokeRect(sx + sw - hs / 2, sy + sh - hs / 2, hs, hs)
       ctx.restore()
     }
-  }, [image, visibleBoxes, selectedId])
+  }, [image, visibleBoxes, visibleStrokes, selectedId])
 
-  const deleteBox = useCallback((id: string) => {
-    setBoxes((current) => current.filter((box) => box.id !== id))
-    setSelectedId((current) => (current === id ? null : current))
+  const deleteBox = useCallback(
+    (id: string) => {
+      pushHistory()
+      setBoxes((current) => current.filter((box) => box.id !== id))
+      setSelectedId((current) => (current === id ? null : current))
+    },
+    [pushHistory],
+  )
+
+  const undo = useCallback(() => {
+    const previous = historyRef.current.pop()
+    if (!previous) return
+    setBoxes(previous.boxes)
+    setStrokes(previous.strokes)
+    setSelectedId(null)
+    setDraft(null)
+    setDraftStroke(null)
+    dragRef.current = null
+    setHistoryLen(historyRef.current.length)
   }, [])
 
   const selectBox = useCallback((box: Redaction) => {
@@ -185,6 +235,11 @@ export default function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       if (typing) return
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        undo()
+        return
+      }
       if (event.key === 'Escape') {
         setSelectedId(null)
         return
@@ -196,7 +251,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedId, deleteBox])
+  }, [selectedId, deleteBox, undo])
 
   const toNatural = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = event.currentTarget
@@ -213,6 +268,15 @@ export default function App() {
     const canvas = previewRef.current
     const rect = canvas.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return
+    if (tool === 'brush') {
+      const point = toNatural(event)
+      dragRef.current = { kind: 'stroke' }
+      setDraftStroke({ id: 'draft', mode, strength, size: brushSize, points: [point] })
+      setSelectedId(null)
+      canvas.setPointerCapture(event.pointerId)
+      return
+    }
+
     const scale = previewScaleFor(image)
     const px = ((event.clientX - rect.left) / rect.width) * canvas.width
     const py = ((event.clientY - rect.top) / rect.height) * canvas.height
@@ -222,6 +286,7 @@ export default function App() {
       const hx = (selected.x + selected.w) * scale
       const hy = (selected.y + selected.h) * scale
       if (Math.abs(px - hx) <= 12 && Math.abs(py - hy) <= 12) {
+        pushHistory()
         dragRef.current = {
           kind: 'resize',
           id: selected.id,
@@ -244,6 +309,16 @@ export default function App() {
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current
     if (!drag || !image) return
+    if (drag.kind === 'stroke') {
+      const point = toNatural(event)
+      setDraftStroke((current) => {
+        if (!current) return current
+        const last = current.points[current.points.length - 1]
+        if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1.5) return current
+        return { ...current, points: [...current.points, point] }
+      })
+      return
+    }
     if (drag.kind === 'draw') {
       const point = toNatural(event)
       const clamped = clampBox(
@@ -280,6 +355,14 @@ export default function App() {
       setDraft(null)
       return
     }
+    if (drag.kind === 'stroke') {
+      if (draftStroke && draftStroke.points.length > 0) {
+        pushHistory()
+        setStrokes((list) => [...list, { ...draftStroke, id: makeId() }])
+      }
+      setDraftStroke(null)
+      return
+    }
     const point = toNatural(event)
     const clamped = clampBox(
       Math.min(drag.startX, point.x),
@@ -292,6 +375,7 @@ export default function App() {
     setDraft(null)
     if (clamped.w >= MIN_BOX && clamped.h >= MIN_BOX) {
       const box: Redaction = { id: makeId(), ...clamped, mode, strength }
+      pushHistory()
       setBoxes((current) => [...current, box])
       setSelectedId(box.id)
       return
@@ -309,6 +393,7 @@ export default function App() {
   const onPointerCancel = () => {
     dragRef.current = null
     setDraft(null)
+    setDraftStroke(null)
   }
 
   const changeMode = (next: RedactionMode) => {
@@ -327,18 +412,14 @@ export default function App() {
     }
   }
 
-  const undo = () => {
-    setBoxes((current) => {
-      const last = current[current.length - 1]
-      if (last && last.id === selectedId) setSelectedId(null)
-      return current.slice(0, -1)
-    })
-  }
-
   const clearAll = () => {
+    if (boxes.length === 0 && strokes.length === 0) return
+    pushHistory()
     setBoxes([])
+    setStrokes([])
     setSelectedId(null)
     setDraft(null)
+    setDraftStroke(null)
   }
 
   const copyImage = async () => {
@@ -348,7 +429,7 @@ export default function App() {
         showStatus('Clipboard image copy is not supported here. Use Download instead.')
         return
       }
-      const blob = await exportBlob(image, boxes, 'png', 1)
+      const blob = await exportBlob(image, boxes, strokes, 'png', 1)
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
       showStatus('Copied PNG to clipboard.')
     } catch {
@@ -361,7 +442,7 @@ export default function App() {
     setBusy(true)
     try {
       const meta = FORMATS.find((entry) => entry.key === format) ?? FORMATS[0]
-      const blob = await exportBlob(image, boxes, format, quality)
+      const blob = await exportBlob(image, boxes, strokes, format, quality)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       const name = `${baseName(imageName || 'screenshot')}-redacted.${meta.ext}`
@@ -379,6 +460,7 @@ export default function App() {
 
   const selectedIndex = boxes.findIndex((box) => box.id === selectedId)
   const strengthLabel = mode === 'blur' ? 'Blur radius' : 'Mosaic block size'
+  const totalItems = boxes.length + strokes.length
 
   return (
     <div className="flex min-h-full flex-col bg-bg text-fg">
@@ -445,6 +527,7 @@ export default function App() {
                 <span className="min-w-0 truncate text-[12px] text-muted">
                   {imageName || 'Pasted image'} · {image.naturalWidth} × {image.naturalHeight} px · {boxes.length} box
                   {boxes.length === 1 ? '' : 'es'}
+                  {strokes.length > 0 && ` · ${strokes.length} brush stroke${strokes.length === 1 ? '' : 's'}`}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button type="button" className={btn} onClick={() => fileRef.current?.click()}>
@@ -474,7 +557,7 @@ export default function App() {
               >
                 <canvas
                   ref={previewRef}
-                  aria-label="Image preview. Drag to add a blur or mosaic box."
+                  aria-label="Image preview. Draw boxes or paint with the brush to cover private parts."
                   onPointerDown={onPointerDown}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
@@ -484,8 +567,9 @@ export default function App() {
                 />
               </div>
               <p className="text-[11px] leading-5 text-faint">
-                Drag on the image to draw a box. Click a box to select it, drag the corner handle to resize, or press
-                Delete to remove it.
+                {tool === 'brush'
+                  ? 'Brush on the image to cover private parts. Pick Box to draw rectangles instead. Press Ctrl+Z or Undo to step back.'
+                  : 'Drag on the image to draw a box. Click a box to select it, drag the corner handle to resize, or press Delete to remove it. Press Ctrl+Z or Undo to step back.'}
               </p>
             </section>
 
@@ -497,7 +581,23 @@ export default function App() {
                 </h2>
                 <div className="flex flex-col gap-3">
                   <div className="grid grid-cols-2 gap-1.5">
-                    {(['mosaic', 'blur'] as const).map((item) => (
+                    {(['box', 'brush'] as const).map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setTool(item)}
+                        aria-pressed={tool === item}
+                        className={`h-9 rounded-lg text-[12px] font-medium transition-colors ${
+                          tool === item ? 'bg-fg text-bg' : 'border border-line text-muted hover:border-line-strong hover:text-fg'
+                        }`}
+                      >
+                        {item === 'box' ? 'Box' : 'Brush'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['mosaic', 'blur', 'solid'] as const).map((item) => (
                       <button
                         key={item}
                         type="button"
@@ -507,48 +607,77 @@ export default function App() {
                           mode === item ? 'bg-fg text-bg' : 'border border-line text-muted hover:border-line-strong hover:text-fg'
                         }`}
                       >
-                        {item}
+                        {item === 'solid' ? 'Solid' : item}
                       </button>
                     ))}
                   </div>
 
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[12px]">
-                      <label htmlFor="ss-strength" className="text-muted">
-                        {strengthLabel}
-                      </label>
-                      <span className="font-mono text-faint">{strength}px</span>
+                  {tool === 'brush' && (
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[12px]">
+                        <label htmlFor="ss-brush-size" className="text-muted">
+                          Brush size
+                        </label>
+                        <span className="font-mono text-faint">{brushSize}px</span>
+                      </div>
+                      <input
+                        id="ss-brush-size"
+                        type="range"
+                        min={4}
+                        max={200}
+                        step={2}
+                        value={brushSize}
+                        onChange={(event) => setBrushSize(Number(event.target.value))}
+                        className="w-full"
+                      />
                     </div>
-                    <input
-                      id="ss-strength"
-                      type="range"
-                      min={4}
-                      max={48}
-                      step={2}
-                      value={strength}
-                      onChange={(event) => changeStrength(Number(event.target.value))}
-                      className="w-full"
-                    />
-                    <p className="mt-1 text-[11px] leading-4 text-faint">
-                      {selectedId ? 'Changes the selected box. ' : 'Used for new boxes. '}
-                      {mode === 'blur'
-                        ? 'Higher values blur more.'
-                        : 'Higher values make bigger pixels.'}
-                    </p>
-                  </div>
+                  )}
+
+                  {mode !== 'solid' && (
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[12px]">
+                        <label htmlFor="ss-strength" className="text-muted">
+                          {strengthLabel}
+                        </label>
+                        <span className="font-mono text-faint">{strength}px</span>
+                      </div>
+                      <input
+                        id="ss-strength"
+                        type="range"
+                        min={4}
+                        max={48}
+                        step={2}
+                        value={strength}
+                        onChange={(event) => changeStrength(Number(event.target.value))}
+                        className="w-full"
+                      />
+                      <p className="mt-1 text-[11px] leading-4 text-faint">
+                        {selectedId && tool === 'box' ? 'Changes the selected box. ' : 'Used for new redactions. '}
+                        {mode === 'blur'
+                          ? 'Higher values blur more.'
+                          : 'Higher values make bigger pixels.'}
+                      </p>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button type="button" className={btn} onClick={undo} disabled={boxes.length === 0}>
+                    <button
+                      type="button"
+                      className={btn}
+                      onClick={undo}
+                      disabled={historyLen === 0}
+                      title="Undo (Ctrl+Z)"
+                    >
                       Undo
                     </button>
-                    <button type="button" className={btn} onClick={clearAll} disabled={boxes.length === 0}>
+                    <button type="button" className={btn} onClick={clearAll} disabled={totalItems === 0}>
                       Clear all
                     </button>
                     <button
                       type="button"
                       className={btn}
                       onClick={() => selectedId && deleteBox(selectedId)}
-                      disabled={!selectedId}
+                      disabled={!selectedId || tool === 'brush'}
                     >
                       Delete selected
                     </button>
@@ -651,10 +780,10 @@ export default function App() {
                   Redact here, then add a frame in FrameShot or shrink size in PixelLite.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  <a className={btn} href="https://frameshoot.570270.workers.dev" target="_blank" rel="noreferrer">
+                  <a className={btn} href="https://fs-frameshot.pages.dev" target="_blank" rel="noreferrer">
                     Open FrameShot
                   </a>
-                  <a className={btn} href="https://pixellite.570270.workers.dev" target="_blank" rel="noreferrer">
+                  <a className={btn} href="https://fs-pixellite.pages.dev" target="_blank" rel="noreferrer">
                     Open PixelLite
                   </a>
                 </div>
