@@ -53,6 +53,127 @@ function loadImageInfo(url: string): Promise<{ width: number; height: number }> 
   })
 }
 
+type OcrBbox = { x0: number; y0: number; x1: number; y1: number }
+type OcrWord = { text: string; bbox: OcrBbox }
+type OcrLine = { words?: OcrWord[] }
+type OcrBlock = { paragraphs?: { lines?: OcrLine[] }[] }
+
+type MaskHit = { x0: number; y0: number; x1: number; y1: number; label: string }
+type MaskMode = 'black' | 'mosaic'
+
+const SENSITIVE_RULES: { label: string; regex: RegExp; minDigits?: number }[] = [
+  { label: 'email', regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\b/g },
+  { label: 'phone', regex: /\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/g },
+  { label: 'phone', regex: /\b0[2-6][0-9]?[-\s.]?\d{3,4}[-\s.]?\d{4}\b/g },
+  { label: 'phone', regex: /\+\d{1,3}[-\s.]?\d{2,4}[-\s.]?\d{3,4}[-\s.]?\d{3,4}\b/g },
+  { label: 'ID number', regex: /\b\d{6}[-\s]?[1-4]\d{6}\b/g },
+  { label: 'account', regex: /\b\d{10,16}\b/g },
+  { label: 'account', regex: /\b\d{2,6}(?:[-\s]\d{2,6}){1,4}\b/g, minDigits: 9 },
+]
+
+// Find phone numbers, account numbers, ID numbers and emails in OCR lines.
+// Each hit covers the words that overlap the matched text.
+function detectSensitive(blocks: OcrBlock[]): MaskHit[] {
+  const hits: MaskHit[] = []
+  const seen = new Set<string>()
+  for (const block of blocks) {
+    for (const paragraph of block.paragraphs ?? []) {
+      for (const line of paragraph.lines ?? []) {
+        const words = (line.words ?? []).filter((word) => word.text && word.text.trim())
+        if (words.length === 0) continue
+        let text = ''
+        const spans: { start: number; end: number; bbox: OcrBbox }[] = []
+        for (const word of words) {
+          if (text.length > 0) text += ' '
+          const start = text.length
+          text += word.text
+          spans.push({ start, end: text.length, bbox: word.bbox })
+        }
+        const ranges: { start: number; end: number; label: string }[] = []
+        for (const rule of SENSITIVE_RULES) {
+          rule.regex.lastIndex = 0
+          let match: RegExpExecArray | null
+          while ((match = rule.regex.exec(text))) {
+            const start = match.index
+            const end = start + match[0].length
+            if (rule.minDigits && match[0].replace(/\D/g, '').length < rule.minDigits) continue
+            if (ranges.some((range) => start < range.end && end > range.start)) continue
+            ranges.push({ start, end, label: rule.label })
+          }
+        }
+        for (const range of ranges) {
+          let x0 = Infinity
+          let y0 = Infinity
+          let x1 = -Infinity
+          let y1 = -Infinity
+          for (const span of spans) {
+            if (span.end <= range.start || span.start >= range.end) continue
+            x0 = Math.min(x0, span.bbox.x0)
+            y0 = Math.min(y0, span.bbox.y0)
+            x1 = Math.max(x1, span.bbox.x1)
+            y1 = Math.max(y1, span.bbox.y1)
+          }
+          if (!Number.isFinite(x0)) continue
+          const key = `${Math.round(x0)}:${Math.round(y0)}:${Math.round(x1)}:${Math.round(y1)}`
+          if (seen.has(key)) continue
+          seen.add(key)
+          hits.push({ x0, y0, x1, y1, label: range.label })
+        }
+      }
+    }
+  }
+  return hits
+}
+
+function loadImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('Could not read the image.'))
+    img.src = url
+  })
+}
+
+async function drawMaskedImage(url: string, hits: MaskHit[], mode: MaskMode): Promise<HTMLCanvasElement> {
+  const img = await loadImageElement(url)
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  ctx.drawImage(img, 0, 0)
+  for (const hit of hits) {
+    const pad = 4
+    const sx = Math.max(0, Math.floor(hit.x0 - pad))
+    const sy = Math.max(0, Math.floor(hit.y0 - pad))
+    const ex = Math.min(canvas.width, Math.ceil(hit.x1 + pad))
+    const ey = Math.min(canvas.height, Math.ceil(hit.y1 + pad))
+    const sw = ex - sx
+    const sh = ey - sy
+    if (sw < 1 || sh < 1) continue
+    if (mode === 'black') {
+      ctx.fillStyle = '#000000'
+      ctx.fillRect(sx, sy, sw, sh)
+      continue
+    }
+    const block = Math.max(8, Math.round((hit.y1 - hit.y0) / 2))
+    const tw = Math.max(1, Math.round(sw / block))
+    const th = Math.max(1, Math.round(sh / block))
+    const small = document.createElement('canvas')
+    small.width = tw
+    small.height = th
+    const smallCtx = small.getContext('2d')
+    if (!smallCtx) continue
+    smallCtx.imageSmoothingEnabled = true
+    smallCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, tw, th)
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(small, 0, 0, tw, th, sx, sy, sw, sh)
+    ctx.restore()
+  }
+  return canvas
+}
+
 export default function App() {
   const [source, setSource] = useState<Source | null>(null)
   const [language, setLanguage] = useState('kor+eng')
@@ -65,6 +186,10 @@ export default function App() {
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [hits, setHits] = useState<MaskHit[]>([])
+  const [maskOn, setMaskOn] = useState(true)
+  const [maskMode, setMaskMode] = useState<MaskMode>('black')
+  const [maskedUrl, setMaskedUrl] = useState('')
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const workerRef = useRef<{ lang: string; worker: OcrWorker } | null>(null)
@@ -95,6 +220,7 @@ export default function App() {
     setResult('')
     setConfidence(null)
     setEmptyNote('')
+    setHits([])
     setProgress(0)
     setStage('')
     const url = URL.createObjectURL(file)
@@ -133,6 +259,7 @@ export default function App() {
     setError('')
     setEmptyNote('')
     setResult('')
+    setHits([])
     setConfidence(null)
     setProgress(0)
     setStage('Starting…')
@@ -160,10 +287,11 @@ export default function App() {
       }
       setStage('Reading the text…')
       setProgress(0)
-      const { data } = await current.worker.recognize(source.file)
+      const { data } = await current.worker.recognize(source.file, {}, { blocks: true, text: true })
       if (runIdRef.current !== runId) return
       const text = data.text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
       setResult(text)
+      setHits(detectSensitive((data.blocks ?? []) as unknown as OcrBlock[]))
       setConfidence(typeof data.confidence === 'number' ? data.confidence : null)
       if (!text) setEmptyNote('No text was found in this image. Try a sharper image or a different language.')
       setProgress(1)
@@ -186,6 +314,7 @@ export default function App() {
     runIdRef.current += 1
     setBusy(false)
     setResult('')
+    setHits([])
     setConfidence(null)
     setEmptyNote('')
     setError('')
@@ -219,6 +348,56 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  // Build the masked preview whenever the hits or the mask style change.
+  useEffect(() => {
+    if (!source || hits.length === 0 || !maskOn) {
+      setMaskedUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return ''
+      })
+      return
+    }
+    let cancelled = false
+    let created = ''
+    void (async () => {
+      try {
+        const canvas = await drawMaskedImage(source.url, hits, maskMode)
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+        if (!blob || cancelled) return
+        created = URL.createObjectURL(blob)
+        setMaskedUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev)
+          return created
+        })
+      } catch {
+        // The preview stays on the original image if masking fails.
+      }
+    })()
+    return () => {
+      cancelled = true
+      if (created) URL.revokeObjectURL(created)
+    }
+  }, [source, hits, maskMode, maskOn])
+
+  const downloadMasked = async () => {
+    if (!source || hits.length === 0) return
+    try {
+      const canvas = await drawMaskedImage(source.url, hits, maskMode)
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) throw new Error('Could not make the masked image.')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${baseName(source.file.name)}-masked.png`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the masked image.')
+    }
+  }
+
+  const hitSummary = [...new Set(hits.map((hit) => hit.label))].join(', ')
+  const showMasked = maskOn && hits.length > 0 && maskedUrl.length > 0
   const hasResult = result.length > 0 || confidence !== null
 
   return (
@@ -327,11 +506,66 @@ export default function App() {
                 <div className="flex flex-col gap-3">
                   <div className="flex min-h-[240px] items-center justify-center overflow-hidden rounded-xl border border-line bg-black/30 p-2">
                     <img
-                      src={source.url}
-                      alt="Image to read"
+                      src={showMasked ? maskedUrl : source.url}
+                      alt={showMasked ? 'Image with sensitive parts covered' : 'Image to read'}
                       className="max-h-[420px] w-auto max-w-full rounded-lg object-contain"
                     />
                   </div>
+
+                  {hasResult && (
+                    <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-black/20 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex cursor-pointer items-center gap-2 text-[12px] font-medium text-fg">
+                          <input
+                            type="checkbox"
+                            checked={maskOn}
+                            onChange={(event) => setMaskOn(event.target.checked)}
+                            className="size-4 accent-[var(--color-accent)]"
+                          />
+                          Auto-mask sensitive info
+                        </label>
+                        <div className="flex items-center gap-1">
+                          {(['black', 'mosaic'] as const).map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => setMaskMode(item)}
+                              aria-pressed={maskMode === item}
+                              disabled={!maskOn}
+                              className={`h-7 rounded-lg px-2.5 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                                maskMode === item
+                                  ? 'bg-fg text-bg'
+                                  : 'border border-line text-muted hover:border-line-strong hover:text-fg'
+                              }`}
+                            >
+                              {item === 'black' ? 'Black box' : 'Mosaic'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {hits.length > 0 ? (
+                        <>
+                          <p className="text-[11px] leading-5 text-muted">
+                            Found {hits.length} sensitive item{hits.length === 1 ? '' : 's'} ({hitSummary}).{' '}
+                            {maskOn ? 'The preview is covered. Download it to share safely.' : 'Tick the box to cover them.'}
+                          </p>
+                          {maskOn && (
+                            <button
+                              type="button"
+                              className="h-8 w-fit rounded-lg border border-line px-3 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                              onClick={() => void downloadMasked()}
+                            >
+                              Download masked PNG
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-[11px] leading-5 text-faint">
+                          No phone numbers, account numbers, ID numbers or emails were found.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className={btnPrimary} onClick={() => void runOcr()} disabled={busy}>
                       {busy ? 'Reading…' : result ? 'Read again' : 'Extract text'}
@@ -383,6 +617,7 @@ export default function App() {
                         className="h-10 shrink-0 rounded-xl px-3 text-[12px] text-muted transition-colors hover:text-fg disabled:opacity-40"
                         onClick={() => {
                           setResult('')
+                          setHits([])
                           setConfidence(null)
                           setEmptyNote('')
                         }}
