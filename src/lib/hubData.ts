@@ -182,7 +182,7 @@ const SERVICE_TOOLS: PresetTool[] = [
     id: 'svc-frameshoot',
     name: 'FrameShot',
     description: 'Turn screenshots and code into framed images.',
-    href: 'https://fs-frameshoot.pages.dev',
+    href: 'https://fs-frameshot.pages.dev',
     category: SERVICES_TAB,
   },
   {
