@@ -363,7 +363,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
   const togglePinTab = useCallback(
     (name: string) => {
       update((current) => {
-        const allowed = ['MAIN', 'ALL', ...current.categories]
+        const allowed = [...SYSTEM_TABS, ...current.categories]
         if (!allowed.includes(name)) return current
         const pinned = current.pinnedTabs.includes(name)
           ? current.pinnedTabs.filter((tab) => tab !== name)
