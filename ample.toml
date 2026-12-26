@@ -1,0 +1,27 @@
+# Ample deployment manifest for ToolDock, a Vite + React single-page app.
+#
+# Upload scope: one web service from the repository root (path "."). Build
+# output (dist), dependencies (node_modules), local host state (.wrangler) and
+# local env files are excluded; the launcher refuses symbolic links, env files,
+# secret files and local database files before any upload.
+# Build/start: Ample detects Node 22 and runs the project build script
+# ("npm run build"), which writes the static site to dist/ with dist/index.html
+# at the top level. A static site needs no start command or port.
+# GET check: https://<project>.ample.run/ must return a 2xx HTML page that
+# contains the real product marker "ToolDock".
+# Blockers: a local env file such as .env.local blocks publication until it is
+# moved or removed. No loopback service is needed. All dependencies are listed
+# in package.json. Supabase cloud sync is optional: when SUPABASE_URL and
+# SUPABASE_ANON_KEY are unset the app runs in local-only mode, so no secret
+# values are stored in this manifest. The Cloudflare Worker API routes under
+# src/worker are not part of this static service, and the frontend does not
+# call them. Storage is browser localStorage (and optional external Supabase),
+# so there is no unresolved storage resource to provision.
+
+version = 1
+project = "tooldock-1b73c2"
+
+[services.web]
+path = "."
+public = true
+kind = "static"

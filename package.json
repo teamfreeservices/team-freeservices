@@ -11,11 +11,17 @@
     "test": "bun test tests"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "@imgly/background-removal": "^1.7.0",
+    "@supabase/supabase-js": "^2.121.0",
     "hono": "^4.13.0",
     "lucide-react": "^1.60.0",
     "motion": "^14.4.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",

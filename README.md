@@ -1,32 +1,48 @@
-# SaaS landing page
+# ToolDock
 
-A dark, animated marketing page for a software product: hero with a live
-product mock, logo cloud, feature bento, how it works, a tabbed showcase,
-metrics, testimonials, pricing with a billing toggle, FAQ, email capture and
-footer. Every section is its own component and all copy lives in one file.
+A personal tool hub: custom tabs and tools in the browser, saved locally, with
+optional username + password cloud sync through Supabase.
 
 ## Run it
 
 ```sh
-bun install
-bun run dev        # http://localhost:5173 (Vite + the Worker in workerd)
-bun run build      # dist/client (assets) + dist/saas_landing/index.js (Worker)
+npm install
+npm run dev        # http://localhost:5173 (Vite + the Worker in workerd)
+npm run build      # dist/client (assets) + dist/tooldock/index.js (Worker)
+npm run typecheck
+npm test
 ```
 
-## Edit it
+Copy `.env.example` to `.env.local` and fill `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` to turn cloud sync on. Empty values keep the app local-only.
 
-- `src/content.ts` holds every string, price and link. Start there.
-- `src/sections/*` are the page sections. `src/App.tsx` stacks them; delete or
-  reorder lines there to remove or move a section.
-- `src/styles.css` holds the design tokens (colours, radii, fonts, keyframes).
-  Everything rounded is a squircle via `corner-shape`; true circles use `.round`.
-  Bordered surfaces use the `depth` utility instead of a border: an inset edge
-  plus a top highlight, the same treatment as the Freebuff desktop app. The
-  element must be positioned; recolour the edge with `--depth-edge`.
-- `src/worker/index.ts` is the Cloudflare Worker. `/api/subscribe` receives the
-  email form; connect it to your provider or a D1 table.
+## Where things are
 
-## Deploy with Freebuff Sites
+- `src/sections/Hub.tsx`: main hub screen (search, tabs, preview, shortcuts, context menus).
+- `src/components/HubModals.tsx`: modal dialogs (tool, tab, confirm, shortcuts, sync conflict).
+- `src/components/ToolMarquee.tsx`: scrolling tool rows on the MAIN tab.
+- `src/lib/hubStore.tsx`: state, local storage, auth and sync logic.
+- `src/lib/hubData.ts`: types, preset tools, URL and query helpers.
+- `src/lib/supabase.ts`: Supabase client and username-to-email mapping.
+- `src/worker/index.ts`: Cloudflare Worker in front of the static assets.
+- `supabase/schema.sql`: table and row-level security SQL for Supabase.
+- `wrangler.jsonc`: Cloudflare Worker and static asset config.
 
-`deploy.json` already points at the build output. After `bun run build`, deploy
-it with the `sites_deploy` tool (or the Sites API) from this directory.
+## Deploy to Cloudflare
+
+The app deploys as one Cloudflare Worker with static assets.
+
+```sh
+npm install && npm run build
+npx wrangler deploy -c dist/tooldock/wrangler.json
+```
+
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the build environment. They are
+baked into the browser bundle at build time. The app is served at
+`https://tooldock.570270.workers.dev`.
+
+## Supabase setup
+
+Run `supabase/schema.sql` in the Supabase SQL editor. The login uses Supabase
+email/password auth with fake addresses (`u-<hex>@users.toolhub.app`), so
+"Confirm email" must be off (`mailer_autoconfirm: true`).

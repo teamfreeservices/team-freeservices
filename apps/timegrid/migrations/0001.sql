@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS states (
+  user_id TEXT NOT NULL PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);

@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, id)
+);

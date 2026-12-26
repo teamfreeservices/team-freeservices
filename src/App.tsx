@@ -1,35 +1,18 @@
-import { Cta } from './sections/Cta'
-import { Faq } from './sections/Faq'
-import { Features } from './sections/Features'
-import { Footer } from './sections/Footer'
-import { Hero } from './sections/Hero'
-import { LogoCloud } from './sections/LogoCloud'
-import { Metrics } from './sections/Metrics'
+import { SyncConflictModal } from './components/HubModals'
+import { HubProvider } from './lib/hubStore'
+import { Hub } from './sections/Hub'
 import { Nav } from './sections/Nav'
-import { Pricing } from './sections/Pricing'
-import { Showcase } from './sections/Showcase'
-import { Steps } from './sections/Steps'
-import { Testimonials } from './sections/Testimonials'
 
-// The page is a stack of independent sections. Remove or reorder freely;
-// copy for each lives in src/content.ts.
+// Main screen: a searchable launcher for the tools in the hub data store.
 export function App() {
   return (
-    <>
+    <HubProvider>
       <Nav />
-      <main>
-        <Hero />
-        <LogoCloud />
-        <Features />
-        <Steps />
-        <Showcase />
-        <Metrics />
-        <Testimonials />
-        <Pricing />
-        <Faq />
-        <Cta />
-      </main>
-      <Footer />
-    </>
+      <Hub />
+      <SyncConflictModal />
+      <span className="pointer-events-none fixed bottom-2 right-3 z-40 text-[10px] font-medium uppercase tracking-[0.12em] text-faint/80">
+        Team FREESERVICES
+      </span>
+    </HubProvider>
   )
 }

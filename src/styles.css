@@ -1,25 +1,26 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+@source './**/*.{ts,tsx}';
 
 /*
   Design tokens. Everything rounded is a squircle (see the global rule below),
   so radii run a step larger than a plain border-radius would. The palette is
-  a warm near-black with an ember gradient: orange, amber and a red.
+  deep slate navy with an emerald accent.
 */
 @theme {
   --font-sans: 'Google Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-bg: #0b0908;
-  --color-surface: #121010;
-  --color-surface-2: #191514;
-  --color-raised: #211b19;
-  --color-line: rgb(255 236 224 / 0.08);
-  --color-line-strong: rgb(255 236 224 / 0.14);
-  --color-fg: #f3ede8;
-  --color-muted: #a89e97;
-  --color-faint: #746a64;
-  --color-accent: #ff7a45;
-  --color-accent-2: #ffb547;
-  --color-accent-3: #ff4d6d;
+  --color-bg: #080c14;
+  --color-surface: #0e141f;
+  --color-surface-2: #151d2c;
+  --color-raised: #1d283b;
+  --color-line: rgb(226 232 240 / 0.08);
+  --color-line-strong: rgb(226 232 240 / 0.14);
+  --color-fg: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-faint: #64748b;
+  --color-accent: #10b981;
+  --color-accent-2: #34d399;
+  --color-accent-3: #14b8a6;
 
   --radius-control: 14px;
   --radius-control-lg: 16px;
@@ -106,7 +107,7 @@
     overflow-x: clip;
   }
   ::selection {
-    background: rgb(255 122 69 / 0.35);
+    background: rgb(16 185 129 / 0.35);
     color: #fff;
   }
   button,
@@ -117,7 +118,7 @@
     color: inherit;
   }
   :focus-visible {
-    outline: 2px solid rgb(255 122 69 / 0.7);
+    outline: 2px solid rgb(16 185 129 / 0.7);
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -170,15 +171,15 @@
 /* A fine grid that fades out towards the edges. */
 @utility grid-lines {
   background-image:
-    linear-gradient(to right, rgb(255 236 224 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 236 224 / 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgb(226 232 240 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(226 232 240 / 0.05) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 100%);
 }
 
 /* Gradient text for a highlighted word. */
 @utility text-gradient {
-  background: linear-gradient(100deg, #ffffff 0%, #ffd2bd 40%, #ffb547 100%);
+  background: linear-gradient(100deg, #ffffff 0%, #a7f3d0 40%, #10b981 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -186,4 +187,20 @@
 
 .section-mask {
   mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+}
+
+/* Tab bar: horizontal scroll with a thin scrollbar when there are many tabs. */
+.tab-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(226 232 240 / 0.18) transparent;
+}
+.tab-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.tab-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tab-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(226 232 240 / 0.18);
 }

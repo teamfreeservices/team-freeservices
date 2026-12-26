@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "timegrid",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-29",
+  "upload_source_maps": false,
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "timegrid-db",
+      "database_id": "71631d59-126b-4458-81a0-9d3a9339dc3c"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://efaihdtwycctbrpavwnc.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_psfgqwbFLihFfx5RNn89Pg_ZTgeCubq"
+  },
+  "observability": { "enabled": true }
+}
