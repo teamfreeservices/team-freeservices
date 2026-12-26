@@ -41,8 +41,9 @@ Your files are your business. Here is exactly what stays on your device and what
 
 ### 1. Tools that run 100% locally
 
-These 14 tools do all processing in your browser. Your files, images, text and recordings are never uploaded to a server.
+These 15 tools do all processing in your browser. Your files, images, text and recordings are never uploaded to a server.
 
+- **SnapNote** — Markdown notes saved in your browser; cloud sync only if you sign in and turn it on
 - **PixelLite** — image convert, resize, compress, EXIF control, image to PDF
 - **FrameShot** — screenshot and code frames
 - **SafeShot** — blur, mosaic and solid paint redaction
@@ -83,11 +84,11 @@ DropSend is the one tool that needs a server, because the point is to hand a fil
 - Runs the DropSend Worker (`fs-dropsend-api`) and its KV store. Cloudflare processes the request body, file bytes and short-lived codes described above, plus standard request logs and IP metadata that any web host sees.
 - Cloudflare's own privacy terms apply to that infrastructure data. The app has no analytics scripts.
 
-**Supabase** (optional cloud sync for OneDeck; the only place with user accounts):
+**Supabase** (optional cloud sync for OneDeck and SnapNote; the only place with user accounts):
 
 - Used only when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set at build time. With empty values, the apps are local-only and Supabase is never contacted.
 - Sign-in uses username and password mapped to a fake email address (`u-<hex>@users.toolhub.app`). No real email, name or phone number is asked for.
-- Sync stores what you choose to sync: OneDeck tabs/tools/settings, and SnapNote notes if cloud sync is turned on. Files from the local tools above are never sent to Supabase.
+- Sync stores what you choose to sync: OneDeck tabs/tools/settings, and SnapNote notes if you sign in and turn cloud sync on.
 - Row-level security in `supabase/schema.sql` keeps each user's rows private to that user.
 - If you never sign in, nothing is sent to Supabase.
 
