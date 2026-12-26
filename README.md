@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/onedeck-logo-source.png" alt="OneDeck — team FREESERVICES" width="720" />
+  <img src="https://teamfreeservices.pages.dev/banner.webp" alt="team FREESERVICES" width="760" />
 </p>
 
 <h1 align="center">OneDeck — team FREESERVICES</h1>
@@ -9,6 +9,8 @@
 > 광고, 회원가입, 'Buy Me a Coffee' 버튼조차 없습니다. 오직 빠르고 깔끔한 오픈소스 웹 도구뿐입니다.
 
 OneDeck is the free hub for all your daily browser tools. Open one page, search, and jump to any tool in one click. Most tools run fully in your browser, so your files stay on your device.
+
+Live site: [teamfreeservices.pages.dev](https://teamfreeservices.pages.dev)
 
 ## Live tools (18 services)
 
@@ -43,6 +45,7 @@ OneDeck is the free hub for all your daily browser tools. Open one page, search,
 - `src/lib/supabase.ts`: Supabase client and username-to-email mapping.
 - `src/worker/index.ts`: Cloudflare Worker in front of the static assets.
 - `apps/<name>/`: source of each tool app (AudioExtract, BgClear, …). Each app is a small Vite + React + Tailwind project.
+- `landing/`: static landing page for team FREESERVICES (`teamfreeservices.pages.dev`).
 - `supabase/schema.sql`: table and row-level security SQL for Supabase.
 - `wrangler.jsonc`: Cloudflare Worker and static asset config.
 - `brand/`: logo and brand images.
@@ -60,19 +63,17 @@ npm test
 Copy `.env.example` to `.env.local` and fill `SUPABASE_URL` and
 `SUPABASE_ANON_KEY` to turn cloud sync on. Empty values keep the app local-only.
 
-Tool apps live in `apps/<name>/`. To work on one:
+Tool apps live in `apps/<name>/`. Build one from the repo root with:
 
 ```sh
-cd apps/pixellite
-npm install
-npm run dev
-npm run build
+npx vite build --config apps/pixellite/vite.config.ts
 ```
 
 ## Deploy
 
 The site runs on Cloudflare Pages. Each app is its own Pages project named
-`fs-<name>`, served at `https://fs-<name>.pages.dev`.
+`fs-<name>`, served at `https://fs-<name>.pages.dev`. The team landing page is
+the `teamfreeservices` project at `https://teamfreeservices.pages.dev`.
 
 - Build command: `npm run build`
 - Build output directory: `dist`
