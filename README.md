@@ -28,7 +28,20 @@ Copy `.env.example` to `.env.local` and fill `SUPABASE_URL` and
 - `supabase/schema.sql`: table and row-level security SQL for Supabase.
 - `wrangler.jsonc`: Cloudflare Worker and static asset config.
 
-## Deploy to Cloudflare
+## Deploy to Cloudflare Pages
+
+A Git-connected Cloudflare Pages project builds the static site with these
+settings:
+
+- Build command: `npm run build`
+- Build output directory: `dist`
+
+`scripts/postbuild.mjs` puts `_redirects` at the top level of `dist/` for the
+single-page app fallback. The Worker API routes in `src/worker` are not part of
+the Pages deployment; the frontend does not call them. Set `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` in the Pages build environment to turn cloud sync on.
+
+## Deploy to Cloudflare Workers
 
 The app deploys as one Cloudflare Worker with static assets.
 

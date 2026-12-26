@@ -23,8 +23,14 @@ clean(dist)
 
 const client = join(dist, 'client')
 if (existsSync(client)) {
-  // _redirects is for Netlify-style hosts. Cloudflare Workers rejects it.
-  rmSync(join(client, '_redirects'), { force: true })
+  // _redirects is for Cloudflare Pages and Netlify-style hosts. Cloudflare
+  // Workers rejects it inside the asset directory (dist/client), so move it to
+  // the top level of dist/ where Pages reads it.
+  const redirects = join(client, '_redirects')
+  if (existsSync(redirects)) {
+    cpSync(redirects, join(dist, '_redirects'))
+    rmSync(redirects, { force: true })
+  }
   for (const name of readdirSync(client)) {
     cpSync(join(client, name), join(dist, name), { recursive: true })
   }
