@@ -10,7 +10,7 @@ import { ToolIcon } from '../components/ToolIcon'
 import { ToolMarquee } from '../components/ToolMarquee'
 import { hub } from '../content'
 import { cx } from '../lib/cx'
-import { FIXED_TAB, parseToolQuery, PROTECTED_TABS, type Tool } from '../lib/hubData'
+import { FAVORITES_TAB, FIXED_TAB, parseToolQuery, PROTECTED_TABS, type Tool } from '../lib/hubData'
 import { useHub } from '../lib/hubStore'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -164,7 +164,11 @@ export function Hub() {
     // Google mode leaves the tool grid as it is.
     const q = mode === 'google' ? '' : term.toLowerCase()
     return data.tools.filter((tool) => {
-      if (activeCategory !== 'ALL' && tool.category !== activeCategory) return false
+      if (activeCategory === FAVORITES_TAB) {
+        if (!tool.favorite) return false
+      } else if (activeCategory !== 'ALL' && tool.category !== activeCategory) {
+        return false
+      }
       if (!q) return true
       // Match the tool name only.
       return tool.name.toLowerCase().includes(q)
@@ -624,7 +628,7 @@ export function Hub() {
 
         <div className="mt-5">
           {filtered.length > 0 ? (
-            activeCategory === 'ALL' ? (
+            activeCategory === 'ALL' || activeCategory === FAVORITES_TAB ? (
               <div className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
                 {filtered.map((tool, index) => (
                   <motion.div
@@ -665,8 +669,12 @@ export function Hub() {
             )
           ) : activeCategory === 'MAIN' ? null : (
             <div className="depth relative mx-auto max-w-md rounded-card-sm bg-surface px-6 py-12 text-center">
-              <p className="text-[16px] font-medium text-fg">{hub.emptyTitle}</p>
-              <p className="mt-2 text-[14px] text-muted">{hub.emptyBody}</p>
+              <p className="text-[16px] font-medium text-fg">
+                {activeCategory === FAVORITES_TAB ? hub.favoritesEmptyTitle : hub.emptyTitle}
+              </p>
+              <p className="mt-2 text-[14px] text-muted">
+                {activeCategory === FAVORITES_TAB ? hub.favoritesEmptyBody : hub.emptyBody}
+              </p>
             </div>
           )}
         </div>
