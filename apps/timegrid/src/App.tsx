@@ -205,31 +205,42 @@ export default function App() {
 
   const syncNow = useCallback(
     async (token: string) => {
+      const client = supabase
+      if (!client) return
       setStatus('syncing')
       try {
-        const current = docRef.current
-        const res = await fetch('/api/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            data: {
-              focusMin: current.focusMin,
-              breakMin: current.breakMin,
-              todos: current.todos,
-              stats: current.stats,
-            },
-            updatedAt: current.updatedAt,
-          }),
-        })
-        if (!res.ok) throw new Error(`Sync failed: ${res.status}`)
-        const body = (await res.json()) as { state: { data: unknown; updatedAt: number } | null }
+        const { data: userData, error: userError } = await client.auth.getUser(token)
+        if (userError || !userData.user) throw new Error('No signed-in user.')
+        const userId = userData.user.id
+        const { data: row, error: readError } = await client
+          .from('timegrid_state')
+          .select('data, updated_at')
+          .eq('user_id', userId)
+          .maybeSingle()
+        if (readError) throw readError
         if (tokenRef.current !== token) return
-        const remote = body.state
+        const remote = row ? { data: row.data as unknown, updatedAt: Number(row.updated_at) } : null
         if (remote && remote.updatedAt > docRef.current.updatedAt) {
           const merged = normalizeDoc({ ...(remote.data as object), updatedAt: remote.updatedAt })
           docRef.current = merged
           setDoc(merged)
           saveDoc(merged)
+        } else {
+          const current = docRef.current
+          const { error: writeError } = await client.from('timegrid_state').upsert(
+            {
+              user_id: userId,
+              data: {
+                focusMin: current.focusMin,
+                breakMin: current.breakMin,
+                todos: current.todos,
+                stats: current.stats,
+              },
+              updated_at: current.updatedAt,
+            },
+            { onConflict: 'user_id' },
+          )
+          if (writeError) throw writeError
         }
         setStatus('synced')
       } catch {
