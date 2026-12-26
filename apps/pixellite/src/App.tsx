@@ -14,6 +14,7 @@ type Result = {
 type Item = {
   id: string
   name: string
+  file: File
   srcUrl: string
   width: number
   height: number
@@ -82,6 +83,134 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number)
   })
 }
 
+function tagAt(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3])
+}
+
+function readU32(bytes: Uint8Array, offset: number): number {
+  return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0
+}
+
+// Read the raw EXIF (TIFF) block from a JPEG or WebP file.
+async function readExif(file: File): Promise<Uint8Array | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2
+    while (i + 4 <= bytes.length) {
+      if (bytes[i] !== 0xff) break
+      let marker = bytes[i + 1]
+      if (marker === 0xff) {
+        i += 1
+        continue
+      }
+      if (marker === 0xda || marker === 0xd9) break
+      const length = (bytes[i + 2] << 8) | bytes[i + 3]
+      if (length < 2) break
+      const payload = i + 4
+      if (
+        marker === 0xe1 &&
+        length >= 8 &&
+        bytes[payload] === 0x45 &&
+        bytes[payload + 1] === 0x78 &&
+        bytes[payload + 2] === 0x69 &&
+        bytes[payload + 3] === 0x66
+      ) {
+        return bytes.slice(payload + 6, i + 2 + length)
+      }
+      i += 2 + length
+      marker = 0
+    }
+    return null
+  }
+  if (bytes.length > 12 && tagAt(bytes, 0) === 'RIFF' && tagAt(bytes, 8) === 'WEBP') {
+    let offset = 12
+    while (offset + 8 <= bytes.length) {
+      const tag = tagAt(bytes, offset)
+      const size = readU32(bytes, offset + 4)
+      const start = offset + 8
+      const end = Math.min(bytes.length, start + size)
+      if (tag === 'EXIF') {
+        if (end - start > 6 && tagAt(bytes, start) === 'Exif') return bytes.slice(start + 6, end)
+        return bytes.slice(start, end)
+      }
+      offset = start + size + (size % 2)
+    }
+  }
+  return null
+}
+
+async function embedExifJpeg(blob: Blob, tiff: Uint8Array): Promise<Blob> {
+  const data = new Uint8Array(await blob.arrayBuffer())
+  if (data.length < 2 || data[0] !== 0xff || data[1] !== 0xd8) return blob
+  const segmentLength = tiff.length + 8
+  if (segmentLength > 0xffff) return blob
+  const header = new Uint8Array(2 + segmentLength)
+  header[0] = 0xff
+  header[1] = 0xe1
+  header[2] = (segmentLength >> 8) & 0xff
+  header[3] = segmentLength & 0xff
+  header.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 4)
+  header.set(tiff, 10)
+  const out = new Uint8Array(data.length + header.length)
+  out.set(data.subarray(0, 2), 0)
+  out.set(header, 2)
+  out.set(data.subarray(2), 2 + header.length)
+  return new Blob([out], { type: 'image/jpeg' })
+}
+
+function webpChunk(tag: string, data: Uint8Array): Uint8Array {
+  const padded = data.length + (data.length % 2)
+  const out = new Uint8Array(8 + padded)
+  for (let i = 0; i < 4; i += 1) out[i] = tag.charCodeAt(i)
+  out[4] = data.length & 0xff
+  out[5] = (data.length >>> 8) & 0xff
+  out[6] = (data.length >>> 16) & 0xff
+  out[7] = (data.length >>> 24) & 0xff
+  out.set(data, 8)
+  return out
+}
+
+async function embedExifWebp(blob: Blob, tiff: Uint8Array, width: number, height: number): Promise<Blob> {
+  const data = new Uint8Array(await blob.arrayBuffer())
+  if (data.length < 12 || tagAt(data, 0) !== 'RIFF' || tagAt(data, 8) !== 'WEBP') return blob
+  const kept: Uint8Array[] = []
+  let flags = 0x08
+  let offset = 12
+  while (offset + 8 <= data.length) {
+    const tag = tagAt(data, offset)
+    const size = readU32(data, offset + 4)
+    const end = Math.min(data.length, offset + 8 + size + (size % 2))
+    if (tag === 'VP8X' && offset + 9 < data.length) flags = data[offset + 8] | 0x08
+    else if (tag !== 'EXIF') kept.push(data.subarray(offset, end))
+    offset = end
+  }
+  const vp8x = new Uint8Array(10)
+  vp8x[0] = flags
+  vp8x[4] = (width - 1) & 0xff
+  vp8x[5] = ((width - 1) >>> 8) & 0xff
+  vp8x[6] = ((width - 1) >>> 16) & 0xff
+  vp8x[7] = (height - 1) & 0xff
+  vp8x[8] = ((height - 1) >>> 8) & 0xff
+  vp8x[9] = ((height - 1) >>> 16) & 0xff
+  const parts = [webpChunk('VP8X', vp8x), ...kept, webpChunk('EXIF', tiff)]
+  let bodyLength = 0
+  for (const part of parts) bodyLength += part.length
+  const out = new Uint8Array(12 + bodyLength)
+  out.set([0x52, 0x49, 0x46, 0x46], 0)
+  const riffSize = 4 + bodyLength
+  out[4] = riffSize & 0xff
+  out[5] = (riffSize >>> 8) & 0xff
+  out[6] = (riffSize >>> 16) & 0xff
+  out[7] = (riffSize >>> 24) & 0xff
+  out.set([0x57, 0x45, 0x42, 0x50], 8)
+  let cursor = 12
+  for (const part of parts) {
+    out.set(part, cursor)
+    cursor += part.length
+  }
+  return new Blob([out], { type: 'image/webp' })
+}
+
 function targetSize(
   imageWidth: number,
   imageHeight: number,
@@ -125,6 +254,7 @@ export default function App() {
   const [widthText, setWidthText] = useState('')
   const [heightText, setHeightText] = useState('')
   const [lock, setLock] = useState(true)
+  const [removeExif, setRemoveExif] = useState(true)
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState('')
@@ -146,6 +276,7 @@ export default function App() {
         const item: Item = {
           id: makeId(),
           name: file.name,
+          file,
           srcUrl,
           width: image.naturalWidth,
           height: image.naturalHeight,
@@ -278,7 +409,16 @@ export default function App() {
         ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(image, 0, 0, size.width, size.height)
         // Drawing onto a new canvas drops all EXIF / GPS / camera metadata.
-        const blob = await canvasToBlob(canvas, meta.mime, format === 'png' ? undefined : quality)
+        let blob = await canvasToBlob(canvas, meta.mime, format === 'png' ? undefined : quality)
+        if (!removeExif && (format === 'jpeg' || format === 'webp')) {
+          const exif = await readExif(item.file).catch(() => null)
+          if (exif) {
+            blob =
+              format === 'jpeg'
+                ? await embedExifJpeg(blob, exif)
+                : await embedExifWebp(blob, exif, size.width, size.height)
+          }
+        }
         const url = URL.createObjectURL(blob)
         const result: Result = {
           url,
@@ -586,12 +726,19 @@ export default function App() {
               </div>
 
               <div className="rounded-xl border border-line bg-black/20 px-3 py-2.5">
-                <label className="flex items-start gap-2.5 text-[12px] text-fg">
-                  <input type="checkbox" checked disabled className="mt-0.5 accent-accent" />
+                <label className="flex cursor-pointer items-start gap-2.5 text-[12px] text-fg">
+                  <input
+                    type="checkbox"
+                    checked={removeExif}
+                    onChange={(event) => setRemoveExif(event.target.checked)}
+                    className="mt-0.5 accent-accent"
+                  />
                   <span>
                     Remove EXIF and location data
                     <span className="mt-0.5 block text-[11px] font-normal text-faint">
-                      Always on. Each image is redrawn on a new canvas, so camera, date and GPS tags are dropped.
+                      {removeExif
+                        ? 'On. Each image is redrawn on a new canvas, so camera, date and GPS tags are dropped.'
+                        : 'Off. Original EXIF is copied back for JPG and WebP output. PNG and PDF output never keep EXIF.'}
                     </span>
                   </span>
                 </label>
