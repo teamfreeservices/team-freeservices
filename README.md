@@ -35,6 +35,64 @@ Live site: [teamfreeservices.pages.dev](https://teamfreeservices.pages.dev)
 | 17 | **OCRSnap** | Copy the text out of images (Korean and English), auto-mask sensitive info | [fs-ocrsnap.pages.dev](https://fs-ocrsnap.pages.dev) |
 | 18 | **BgClear** | Remove image backgrounds into a clear PNG | [fs-bgclear.pages.dev](https://fs-bgclear.pages.dev) |
 
+## Privacy & Data Processing
+
+Your files are your business. Here is exactly what stays on your device and what does not.
+
+### 1. Tools that run 100% locally
+
+These 14 tools do all processing in your browser. Your files, images, text and recordings are never uploaded to a server.
+
+- **PixelLite** — image convert, resize, compress, EXIF control, image to PDF
+- **FrameShot** — screenshot and code frames
+- **SafeShot** — blur, mosaic and solid paint redaction
+- **DiffNote** — text compare and clean-up
+- **TrimLite** — video trim, mute, GIF and animated WebP export
+- **AudioExtract** — audio extraction to MP3 and WAV
+- **ColorPick** — image color picker
+- **UnitFlow** — unit, base and Unix time converter
+- **JsonLens** — JSON, Base64, JWT and regex tools
+- **QuickQR** — QR codes, passwords and UUIDs
+- **TimeGrid** — Pomodoro timer and to-do list
+- **ClipRec** — tab and window recorder
+- **OCRSnap** — OCR text extraction and auto-masking
+- **PDFKit** — PDF merge, split and convert
+
+Notes:
+
+- **OCRSnap**, **PDFKit** and **BgClear** use WebAssembly engines (Tesseract.js, pdf.js, ONNX Runtime). The engine and language/model files are downloaded from a CDN as static assets. Your files are processed on your device and are not part of that request.
+- **BgClear** runs its background-removal model in the browser with WebAssembly/WebGPU. Only the model weights are downloaded; the image stays local.
+- **OneDeck** keeps tabs, tools and settings in your browser's local storage. Cloud sync is optional and off unless Supabase keys are set.
+
+### 2. DropSend: server storage and auto-delete
+
+DropSend is the one tool that needs a server, because the point is to hand a file or text to another device.
+
+- **Where it goes**: the DropSend Worker stores the entry in Cloudflare KV, keyed by a random 6-digit code. Files are stored as base64 inside that KV value; the Cloudflare account used here does not have R2 enabled.
+- **Why it is needed**: the sender and the receiver do not share a browser, so the payload must sit somewhere short-lived that both can reach.
+- **Limits**: text up to 20,000 characters, files up to 10 MB. File names are cleaned of path characters and trimmed to 180 characters.
+- **Auto-delete**: text codes expire after **10 minutes**; file codes expire after **24 hours**. Both use Cloudflare KV's `expirationTtl`, so entries are removed automatically. There is no "keep forever" option.
+- **Abuse protection**: sends are rate-limited per IP (30 per minute). The Worker reads `CF-Connecting-IP` only to count requests for that limit; the counter key expires after 60 seconds.
+- **No accounts, no tracking**: DropSend has no login and no analytics. Anyone with the code can open the item until it expires.
+
+### 3. What Cloudflare and Supabase process
+
+**Cloudflare** (hosting, Workers, KV):
+
+- Serves the static sites through Cloudflare Pages (`fs-*.pages.dev`, `teamfreeservices.pages.dev`).
+- Runs the DropSend Worker (`fs-dropsend-api`) and its KV store. Cloudflare processes the request body, file bytes and short-lived codes described above, plus standard request logs and IP metadata that any web host sees.
+- Cloudflare's own privacy terms apply to that infrastructure data. The app has no analytics scripts.
+
+**Supabase** (optional cloud sync for OneDeck; the only place with user accounts):
+
+- Used only when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set at build time. With empty values, the apps are local-only and Supabase is never contacted.
+- Sign-in uses username and password mapped to a fake email address (`u-<hex>@users.toolhub.app`). No real email, name or phone number is asked for.
+- Sync stores what you choose to sync: OneDeck tabs/tools/settings, and SnapNote notes if cloud sync is turned on. Files from the local tools above are never sent to Supabase.
+- Row-level security in `supabase/schema.sql` keeps each user's rows private to that user.
+- If you never sign in, nothing is sent to Supabase.
+
+**Short version**: local tools never upload your files. DropSend uploads only what you send, only for 10 minutes (text) or 24 hours (files). Cloudflare handles hosting and that short-lived storage. Supabase is optional and only holds your account and synced settings/notes.
+
 ## Where things are
 
 - `src/sections/Hub.tsx`: main hub screen (search, tabs, preview, shortcuts, context menus).
