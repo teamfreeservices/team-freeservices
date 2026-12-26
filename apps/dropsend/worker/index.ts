@@ -11,7 +11,7 @@ type Env = {
 const TEXT_TTL_SECONDS = 600
 const FILE_TTL_SECONDS = 86400
 const MAX_TEXT = 20_000
-const MAX_FILE = 5 * 1024 * 1024
+const MAX_FILE = 10 * 1024 * 1024
 const RATE_LIMIT = 30
 const RATE_WINDOW_SECONDS = 60
 
@@ -29,7 +29,7 @@ app.use(
 app.use('/api/file', async (c, next) => {
   const length = Number(c.req.header('content-length') ?? '0')
   if (Number.isFinite(length) && length > MAX_FILE + 64 * 1024) {
-    return c.json({ error: 'File is too large. Max 5 MB.' }, 413)
+    return c.json({ error: 'File is too large. Max 10 MB.' }, 413)
   }
   await next()
 })
@@ -121,7 +121,7 @@ app.post('/api/file', async (c) => {
   const file = form?.get('file')
   if (!file || typeof file === 'string') return c.json({ error: 'Choose a file first.' }, 400)
   if (file.size === 0) return c.json({ error: 'That file is empty.' }, 400)
-  if (file.size > MAX_FILE) return c.json({ error: 'File is too large. Max 5 MB.' }, 413)
+  if (file.size > MAX_FILE) return c.json({ error: 'File is too large. Max 10 MB.' }, 413)
 
   const code = await makeUniqueCode(c.env.KV)
   if (!code) return c.json({ error: 'Could not make a code. Try again.' }, 500)

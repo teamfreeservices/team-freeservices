@@ -6,7 +6,7 @@ type SentCode = { code: string; expiresIn: number }
 type FileSent = { code: string; name: string; size: number; expiresIn: number }
 type Received = { type: 'text'; text: string } | { type: 'file'; name: string; mime: string; size: number; code: string }
 
-const MAX_FILE = 5 * 1024 * 1024
+const MAX_FILE = 10 * 1024 * 1024
 
 function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ')
@@ -112,7 +112,7 @@ export default function App() {
       return
     }
     if (next.size > MAX_FILE) {
-      setFileError('File is too large. Max 5 MB.')
+      setFileError('File is too large. Max 10 MB.')
       return
     }
     setFile(next)
@@ -239,7 +239,7 @@ export default function App() {
             </section>
 
             <section className={card}>
-              <div className={label}>Small file (max 5 MB)</div>
+              <div className={label}>File (max 10 MB)</div>
               <div
                 onDragOver={(event) => {
                   event.preventDefault()
