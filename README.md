@@ -52,7 +52,9 @@ npx wrangler deploy -c dist/tooldock/wrangler.json
 
 Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the build environment. They are
 baked into the browser bundle at build time. The app is served at
-`https://tooldock.570270.workers.dev`.
+`https://tooldock.570270.workers.dev`. The public site is served at
+`https://fs-onedeck.pages.dev`, and the tools in `apps/` are served at
+`https://fs-<name>.pages.dev`.
 
 ## Supabase setup
 

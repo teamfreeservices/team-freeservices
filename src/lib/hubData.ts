@@ -140,126 +140,126 @@ const SERVICE_TOOLS: PresetTool[] = [
     id: 'svc-onedeck',
     name: 'OneDeck',
     description: 'Your hub of tools and links.',
-    href: 'https://onedeck.570270.workers.dev',
+    href: 'https://fs-onedeck.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-snapnote',
     name: 'SnapNote',
     description: 'Markdown notes that save at once.',
-    href: 'https://snapnote.570270.workers.dev',
+    href: 'https://fs-snapnote.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-jsonlens',
     name: 'JsonLens',
     description: 'JSON, Base64, JWT and regex tools.',
-    href: 'https://jsonlens.570270.workers.dev',
+    href: 'https://fs-jsonlens.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-timegrid',
     name: 'TimeGrid',
     description: 'Pomodoro timer and today to-do list.',
-    href: 'https://timegrid.570270.workers.dev',
+    href: 'https://fs-timegrid.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-dropsend',
     name: 'DropSend',
     description: 'Send text and files with a 6-digit code.',
-    href: 'https://dropsend.570270.workers.dev',
+    href: 'https://fs-dropsend.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-pixellite',
     name: 'PixelLite',
     description: 'Convert, resize and compress images, or make a PDF.',
-    href: 'https://pixellite.570270.workers.dev',
+    href: 'https://fs-pixellite.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-frameshoot',
     name: 'FrameShot',
     description: 'Turn screenshots and code into framed images.',
-    href: 'https://frameshoot.570270.workers.dev',
+    href: 'https://fs-frameshoot.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-quickqr',
     name: 'QuickQR',
     description: 'QR codes, passwords and UUIDs. No sign-up.',
-    href: 'https://quickqr.570270.workers.dev',
+    href: 'https://fs-quickqr.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-cliprec',
     name: 'ClipRec',
     description: 'Record a tab or window in the browser.',
-    href: 'https://cliprec.570270.workers.dev',
+    href: 'https://fs-cliprec.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-pdfkit',
     name: 'PDFKit',
     description: 'Merge, split and convert PDF files locally.',
-    href: 'https://pdfkit.570270.workers.dev',
+    href: 'https://fs-pdfkit.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-safeshot',
     name: 'SafeShot',
     description: 'Blur or mosaic private parts of a screenshot.',
-    href: 'https://safeshot.570270.workers.dev',
+    href: 'https://fs-safeshot.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-diffnote',
     name: 'DiffNote',
     description: 'Compare two texts and clean up text.',
-    href: 'https://diffnote.570270.workers.dev',
+    href: 'https://fs-diffnote.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-trimlite',
     name: 'TrimLite',
     description: 'Trim videos, mute them and make GIFs.',
-    href: 'https://trimlite.570270.workers.dev',
+    href: 'https://fs-trimlite.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-audioextract',
     name: 'AudioExtract',
     description: 'Take the audio out of a video as MP3 or WAV.',
-    href: 'https://audioextract.570270.workers.dev',
+    href: 'https://fs-audioextract.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-colorpick',
     name: 'ColorPick',
     description: 'Pick colors from images and copy HEX, RGB and Tailwind.',
-    href: 'https://colorpick.570270.workers.dev',
+    href: 'https://fs-colorpick.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-unitflow',
     name: 'UnitFlow',
     description: 'Convert units, number bases and Unix time as you type.',
-    href: 'https://unitflow.570270.workers.dev',
+    href: 'https://fs-unitflow.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-ocrsnap',
     name: 'OCRSnap',
     description: 'Copy the text out of images. Korean and English.',
-    href: 'https://ocrsnap.570270.workers.dev',
+    href: 'https://fs-ocrsnap.pages.dev',
     category: SERVICES_TAB,
   },
   {
     id: 'svc-bgclear',
     name: 'BgClear',
     description: 'Remove image backgrounds into a clear PNG.',
-    href: 'https://bgclear.570270.workers.dev',
+    href: 'https://fs-bgclear.pages.dev',
     category: SERVICES_TAB,
   },
 ]
@@ -512,11 +512,11 @@ export function normalizeUrl(raw: string): string | null {
   }
 }
 
-// Team FREESERVICES sites (and the hub) host their own favicon.ico.
+// Team FREESERVICES sites (fs-*.pages.dev) host their own favicon.ico.
 function isOwnSite(rawUrl: string): boolean {
   try {
     const url = new URL(rawUrl)
-    return url.protocol === 'https:' && url.hostname.endsWith('.570270.workers.dev')
+    return url.protocol === 'https:' && /^fs-[a-z0-9-]+\.pages\.dev$/.test(url.hostname)
   } catch {
     return false
   }
