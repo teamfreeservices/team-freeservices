@@ -1020,8 +1020,10 @@ export default function App() {
         </p>
       </main>
 
-      <span className="pointer-events-none fixed bottom-2 right-3 z-40 text-[10px] font-medium uppercase tracking-[0.12em] text-faint/80">
-        Team FREESERVICES
+      <span className="fixed bottom-2 right-3 z-40 flex items-center text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
+        <a href="https://fs-onedeck.pages.dev" data-fs-mark className="transition-colors hover:text-accent">
+          Team FREESERVICES
+        </a>
       </span>
     </div>
   )
