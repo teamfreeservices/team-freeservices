@@ -46,7 +46,7 @@ const inputBox =
 
 // ---- QR ----
 
-// A bare domain such as `example.com` or `quickqr.570270.workers.dev` (with optional path).
+// A bare domain such as `example.com` or `fs-quickqr.pages.dev` (with optional path).
 function looksLikeBareDomain(text: string): boolean {
   const value = text.trim()
   if (!value || /\s/.test(value)) return false
@@ -592,8 +592,10 @@ export default function App() {
         </div>
       </main>
 
-      <span className="pointer-events-none fixed bottom-2 right-3 z-40 text-[10px] font-medium uppercase tracking-[0.12em] text-faint/80">
-        Team FREESERVICES
+      <span className="fixed bottom-2 right-3 z-40 flex items-center text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
+        <a href="https://fs-onedeck.pages.dev" data-fs-mark className="transition-colors hover:text-accent">
+          Team FREESERVICES
+        </a>
       </span>
     </div>
   )
