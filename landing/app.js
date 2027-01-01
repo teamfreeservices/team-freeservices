@@ -7,8 +7,8 @@
     s.onerror = done
     document.body.appendChild(s)
   }
-  load('ko.js', function () {
-    load('i18n.js')
+  load('https://cdn.jsdelivr.net/gh/teamfreeservices/team-freeservices@main/landing/ko.js', function () {
+    load('https://cdn.jsdelivr.net/gh/teamfreeservices/team-freeservices@main/landing/i18n.js')
   })
 })()
 
