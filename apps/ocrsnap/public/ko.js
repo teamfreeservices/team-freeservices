@@ -44,7 +44,7 @@ window.FS_I18N = {
       '이미지에서 읽은 글자가 여기에 나타납니다. 복사하기 전에 고칠 수 있습니다.',
     'No text was found in this image. Try a sharper image or a different language.':
       '이 이미지에서 글자를 찾지 못했습니다. 더 선명한 이미지나 다른 언어로 해 보세요.',
-    'Copied': '복사됨',
+    Copied: '복사됨',
     'Copy text': '텍스트 복사',
     'Download .txt': '텍스트(.txt) 다운로드',
     'Clear text': '텍스트 지우기',
