@@ -1,3 +1,17 @@
+// Load the Korean translation scripts (dictionary first, then the translator).
+(function () {
+  function load(src, done) {
+    var s = document.createElement('script')
+    s.src = src
+    s.onload = done
+    s.onerror = done
+    document.body.appendChild(s)
+  }
+  load('ko.js', function () {
+    load('i18n.js')
+  })
+})()
+
 // Tool grid: category tabs + live search, with a staggered fade/scale animation.
 (function () {
   var grid = document.getElementById('tool-grid')
