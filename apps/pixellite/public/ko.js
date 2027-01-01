@@ -1,0 +1,57 @@
+// Korean translations for PixelLite.
+window.FS_I18N = {
+  dict: {
+    'Images never leave your device.': '이미지는 기기를 떠나지 않습니다.',
+    'Drop images here or click to choose': '이미지를 여기에 놓거나 클릭해서 선택하세요',
+    'PNG, JPG, WebP, GIF · convert, resize and compress in your browser':
+      'PNG, JPG, WebP, GIF · 브라우저에서 변환, 크기 변경, 압축',
+    'Add images': '이미지 추가',
+    Clear: '지우기',
+    'Download PDF': 'PDF 다운로드',
+    Remove: '빼기',
+    'Included in the PDF above.': '위 PDF에 포함됨.',
+    'Each image becomes one PDF page.': '이미지마다 PDF 한 쪽이 됩니다.',
+    'Download': '다운로드',
+    'Not converted yet.': '아직 변환하지 않았습니다.',
+    'Output format': '출력 형식',
+    'All images go into one PDF in this order. Each image is one A4 page, centered and fitted.':
+      '모든 이미지가 이 순서대로 PDF 하나에 들어갑니다. 이미지마다 A4 한 쪽이며 가운데에 맞춰집니다.',
+    Quality: '품질',
+    lossless: '무손실',
+    'Smaller file': '더 작은 파일',
+    'Better quality': '더 좋은 품질',
+    Resize: '크기 변경',
+    'Aspect locked': '비율 고정',
+    'Aspect free': '비율 자유',
+    'Width (px)': '너비 (px)',
+    'Height (px)': '높이 (px)',
+    original: '원본',
+    'Leave blank to keep the original size. With the lock on, the other side follows the image ratio.':
+      '비워 두면 원래 크기를 유지합니다. 고정을 켜면 다른 쪽이 이미지 비율에 맞춰 바뀝니다.',
+    'Remove EXIF and location data': 'EXIF와 위치 정보 지우기',
+    'On. Each image is redrawn on a new canvas, so camera, date and GPS tags are dropped.':
+      '켜짐. 이미지를 새 캔버스에 다시 그리므로 카메라, 날짜, GPS 정보가 지워집니다.',
+    'Off. Original EXIF is copied back for JPG and WebP output. PNG and PDF output never keep EXIF.':
+      '꺼짐. JPG와 WebP 출력에는 원본 EXIF를 다시 넣습니다. PNG와 PDF 출력에는 EXIF가 절대 남지 않습니다.',
+    'Making PDF…': 'PDF 만드는 중…',
+    'Converting…': '변환 중…',
+    'Files are processed locally and never uploaded.': '파일은 기기에서 처리되며 업로드되지 않습니다.',
+    'This file could not be read as an image.': '이 파일을 이미지로 읽을 수 없습니다.',
+    'The browser could not encode this image.': '브라우저에서 이 이미지를 저장 형식으로 바꿀 수 없습니다.',
+    'Canvas is not available in this browser.': '이 브라우저에서는 캔버스를 쓸 수 없습니다.',
+    'Could not read that image.': '그 이미지를 읽을 수 없습니다.',
+    'Could not build the PDF.': 'PDF를 만들 수 없습니다.',
+    'Conversion failed.': '변환에 실패했습니다.',
+    'Choose an image file (PNG, JPG, WebP, GIF...).': '이미지 파일을 고르세요 (PNG, JPG, WebP, GIF...).',
+  },
+  patterns: [
+    [/^(\d+) images? · (.+) → (.+)$/, '이미지 $1개 · $2 → $3'],
+    [/^(\d+) images? · (.+)$/, '이미지 $1개 · $2'],
+    [/^(\d+) pages? · (.+)$/, '$1쪽 · $2'],
+    [/^(\d+) × (\d+) px · (.+) · (\d+)% smaller$/, '$1 × $2 px · $3 · $4% 작아짐'],
+    [/^(\d+) × (\d+) px · (.+) · (\d+)% larger$/, '$1 × $2 px · $3 · $4% 커짐'],
+    [/^Make PDF \((\d+) pages?\)$/, 'PDF 만들기 ($1쪽)'],
+    [/^Convert all \((\d+)\)$/, '모두 변환 ($1)'],
+    [/^Convert image$/, '이미지 변환'],
+  ],
+}
